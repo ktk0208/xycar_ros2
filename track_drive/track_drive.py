@@ -15,6 +15,8 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.duration import Duration
 from cv_bridge import CvBridge
 
+from track_drive.traffic_cone import TrafficCone
+
 #=============================================
 # ROS2 Node 클래스 정의
 #=============================================
@@ -33,7 +35,9 @@ class TrackDriverNode(Node):
         self.motor_msg = XycarMotor()  # 모터토픽 메시지        
         self.lidar_ranges = None
         self.bridge = CvBridge()
-        
+
+        self.cone = TrafficCone()
+
         # ROS2 Publisher & Subscriber 설정
         self.motor_pub = self.create_publisher(XycarMotor,'xycar_motor',10)
         
@@ -62,8 +66,12 @@ class TrackDriverNode(Node):
     # 모터제어 토픽을 발행하는 Publisher 함수
     #=============================================
     def drive(self, angle, speed):
+        
+        
         self.motor_msg.angle = float(angle)
         self.motor_msg.speed = float(speed)
+
+  
         self.motor_pub.publish(self.motor_msg)
 
     #=============================================
@@ -76,15 +84,18 @@ class TrackDriverNode(Node):
         self.get_logger().info("======================================")
 
         while rclpy.ok():
+            
         
-            for _ in range(15):
-                self.drive(angle=0,speed=0)
-                time.sleep(0.1)
 
-            for _ in range(15):
-                self.drive(angle=0,speed=5)
-                time.sleep(0.1)
-                
+            rclpy.spin_once(self, timeout_sec=0.01)
+ 
+            if self.image is None:
+                continue
+ 
+            angle, speed = self.cone.get_control(self.image, self.lidar_ranges)
+            
+ 
+            self.drive(angle, speed)
 #=============================================
 # 메인 함수
 #=============================================
